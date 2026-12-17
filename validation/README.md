@@ -1,5 +1,17 @@
 # Live hardware checks
 
+### v0.1.3 automatic access
+
+On December 17, 2026, one-time setup succeeded on the m16 R2 with BIOS 1.25.0. The installed executable matched the tested download candidate (SHA-256 `ab3822058ad44d18863ad3b0bf392a3f88b1c73e4fb98f593ec6daedc407da91`). Opening the downloaded copy started the installed dashboard on three consecutive launches without another approval. Each dashboard was closed normally. After each close, the task returned to Ready with exit code 0. No settings were applied during these checks.
+
+| Launch | CPU °C | GPU °C | CPU fan RPM | GPU fan RPM |
+| --- | ---: | ---: | ---: | ---: |
+| First | 88 | 67 | 3,886 | 3,614 |
+| First reopen | 87 | 67 | 3,942 | 3,575 |
+| Second reopen | 87 | 67 | 3,963 | 3,594 |
+
+### Earlier hardware control checks
+
 These programs are separate from the Orbit application and from the simulated tests in `build.ps1 -Test`. They **write to the laptop**. Do not run them automatically or use them to check a different machine.
 
 The December 17 run used an Alienware m16 R2, BIOS 1.25.0, on AC power. AWCC, Dell OC Controls and MSI Afterburner were present. Orbit's own WMI and NVIDIA code was used through its normal helper connection. Nothing was uninstalled or disabled.

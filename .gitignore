@@ -3,3 +3,11 @@ bin/
 *.suo
 .vs/
 obj/
+profiles.json*
+probe.txt
+clock.txt
+health.txt
+drivers.txt
+smoke.txt
+test.txt
+live-*.txt

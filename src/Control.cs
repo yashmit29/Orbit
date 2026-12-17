@@ -9,6 +9,7 @@ using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
 using Microsoft.Win32.SafeHandles;
 using System.Security.Principal;
+using System.Security.AccessControl;
 
 namespace Orbit {
     public class Reading {
@@ -136,23 +137,44 @@ namespace Orbit {
         public const int Poll=0, Mode=1, Manual=2, Gpu=3, Undo=4, Release=5, Quit=6;
         [DllImport("kernel32.dll")] static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe,out int id);
         [DllImport("kernel32.dll")] static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe,out int id);
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access,bool inherit,int id);
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process,int flags,System.Text.StringBuilder path,ref int size);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        static bool SameImage(int id){
+            var handle=OpenProcess(0x1000,false,id);
+            if(handle==IntPtr.Zero)return false;
+            try{
+                int size=32768;
+                var path=new System.Text.StringBuilder(size);
+                return QueryFullProcessImageName(handle,0,path,ref size) &&
+                    string.Equals(path.ToString(),Process.GetCurrentProcess().MainModule.FileName,StringComparison.OrdinalIgnoreCase);
+            }finally{CloseHandle(handle);}
+        }
         NamedPipeServerStream pipe;
         Process child;
         public bool Connected { get { return pipe!=null && pipe.IsConnected; } }
         public void Open(bool elevate=true){
             Machine.Need(Machine.Target,"Control is limited to the Alienware m16 R2.");
             Dispose();
+            bool installed=elevate && Access.Here;
             string name=Guid.NewGuid().ToString("N");
-            pipe=new NamedPipeServerStream("Orbit-"+name,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous);
+            var acl=new PipeSecurity();
+            acl.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid,null),PipeAccessRights.FullControl,AccessControlType.Deny));
+            acl.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,PipeAccessRights.FullControl,AccessControlType.Allow));
+            pipe=new NamedPipeServerStream(installed?Access.PipeName:"Orbit-"+name,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous,0,0,acl);
             try {
-                var start=new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName,
-                    "--worker "+name+" "+Process.GetCurrentProcess().Id){UseShellExecute=elevate,Verb=elevate?"runas":"",CreateNoWindow=true};
-                child=Process.Start(start);
+                if(installed)Access.StartWorker();
+                else {
+                    var start=new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName,
+                        "--worker "+name+" "+Process.GetCurrentProcess().Id){UseShellExecute=elevate,Verb=elevate?"runas":"",CreateNoWindow=true};
+                    child=Process.Start(start);
+                }
                 var wait=pipe.BeginWaitForConnection(null,null);
                 if(!wait.AsyncWaitHandle.WaitOne(12000))throw new TimeoutException("Controller did not connect.");
                 pipe.EndWaitForConnection(wait);
                 int id;
-                Machine.Need(GetNamedPipeClientProcessId(pipe.SafePipeHandle,out id) && id==child.Id,"Controller identification failed.");
+                Machine.Need(GetNamedPipeClientProcessId(pipe.SafePipeHandle,out id) &&
+                    (installed?SameImage(id):id==child.Id),"Controller identification failed.");
             }catch{ Dispose(); throw; }
         }
         public Reading Send(int[] request) {
@@ -171,14 +193,15 @@ namespace Orbit {
             return command;
         }
         public static void Work(string name,int owner) {
+            bool installed=name==null;
             Guid token;
-            if(!Guid.TryParseExact(name,"N",out token)||!Machine.Target)return;
-            using(var pipe=new NamedPipeClientStream(".","Orbit-"+name,PipeDirection.InOut,PipeOptions.None,TokenImpersonationLevel.Identification))
-            using(var parent=Process.GetProcessById(owner)){
+            if(!Machine.Target || (installed? !Access.Here || !Access.Admin : !Guid.TryParseExact(name,"N",out token)))return;
+            using(var pipe=new NamedPipeClientStream(".",installed?Access.PipeName:"Orbit-"+name,PipeDirection.InOut,PipeOptions.None,TokenImpersonationLevel.Identification)){
                 pipe.Connect(5000);
                 int id;
-                if(!GetNamedPipeServerProcessId(pipe.SafePipeHandle,out id) || id!=owner ||
-                  !string.Equals(parent.MainModule.FileName,Process.GetCurrentProcess().MainModule.FileName,StringComparison.OrdinalIgnoreCase))return;
+                if(!GetNamedPipeServerProcessId(pipe.SafePipeHandle,out id) || (!installed && id!=owner))return;
+                using(var parent=Process.GetProcessById(id)){
+                if(parent.SessionId!=Process.GetCurrentProcess().SessionId || !SameImage(id))return;
                 var input=new BinaryReader(pipe); var output=new BinaryWriter(pipe);
                 Firmware fw=null; Cooling fans=null;
                 string reason="";
@@ -190,6 +213,7 @@ namespace Orbit {
                             var next=Task.Run(()=>Receive(input));
                             if(!next.Wait(8000))break;
                             int[] cmd=next.Result;
+                            if(parent.HasExited || cmd[0]<Poll || cmd[0]>Quit)break;
                             var r=new Reading{Issue=reason};
                             if(fans==null && (cmd[0]==Mode || cmd[0]==Manual))r.Error="No fan access • "+reason;
                             if(fans!=null)try{
@@ -222,6 +246,7 @@ namespace Orbit {
                         }
                         if(fw!=null)fw.Dispose();
                     }
+                }
                 }
             }
         }

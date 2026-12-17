@@ -8,12 +8,14 @@ using System.Runtime.InteropServices;
 using System.Reflection;
 [assembly:AssemblyTitle("Orbit")]
 [assembly:AssemblyDescription("Orbit • m16 R2 control center")]
-[assembly:AssemblyVersion("0.1.2.0")]
+[assembly:AssemblyVersion("0.1.3.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 namespace Orbit {
     internal static class Program {
         [STAThread] public static int Main(string[] args){
             try {
+                if(args.Length>0 && (args[0]=="--installed-worker" || args[0]=="--install-approved" || args[0]=="--remove-approved"))
+                    return Access.AdminCommand(args);
                 if(args.Length==3 && args[0]=="--worker"){
                     Bridge.Work(args[1],int.Parse(args[2])); return 0;
                 }
@@ -38,7 +40,7 @@ namespace Orbit {
                 }
                 return Run(args);
             }catch(Exception e){
-                if(args.Length==0)MessageBox.Show(e.Message,"Orbit");
+                if(args.Length==0 || args[0]=="--setup" || args[0]=="--remove" || args[0]=="--monitor")MessageBox.Show(e.Message,"Orbit");
                 else if(args[0]!="--worker")File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test.txt"),e.ToString());
                 return 1;
             }
@@ -69,11 +71,29 @@ namespace Orbit {
                 Machine.Sample();
                 File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"health.txt"),Health.Run()+"\n"+Shell.MemoryReport());return 0;
             }
-            if(args.Length!=0)return 2;
+            if(args.Length==1 && (args[0]=="--setup" || args[0]=="--remove")){
+                if(!Machine.Target)return 2;
+                return Access.Setup(args[0]=="--remove")?0:1;
+            }
+            bool monitor=args.Length==1 && args[0]=="--monitor";
+            if(args.Length!=0 && !monitor)return 2;
+            if(Access.Admin){
+                MessageBox.Show("Open Orbit normally so the dashboard and games run with your standard permissions.","Orbit");
+                return 2;
+            }
+            bool autoConnect=!monitor && Machine.Target;
+            if(autoConnect && !Access.Here){
+                if(Access.LaunchInstalled())return 0;
+                var choice=Access.AskSetup();
+                if(choice==MessageBoxResult.Yes){
+                    if(Access.Setup(false) && Access.LaunchInstalled())return 0;
+                    autoConnect=false;
+                }else if(choice==MessageBoxResult.Cancel)autoConnect=false;
+            }
             bool first;
             using(var one=new Mutex(true,@"Local\OrbitM16Shell",out first)){
                 if(!first){MessageBox.Show("Orbit is already open.","Orbit");return 0;}
-                return app.Run(new Shell());
+                return app.Run(new Shell(false,autoConnect));
             }
         }
     }

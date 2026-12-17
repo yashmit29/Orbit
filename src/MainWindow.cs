@@ -49,7 +49,7 @@ namespace Orbit {
         }
         void Save(){try{if(invalidFile)throw new InvalidDataException("Saved file damaged. Rename profiles.json before saving new settings.");
             if(!Demo)settings.Save();}catch(Exception e){Status(e.Message,true);}}
-        public Shell(bool testing=false){
+        public Shell(bool testing=false,bool autoConnect=false){
             Demo=testing;
             Title="Orbit   •   Alienware m16 R2";Background=Ink(Bg);
             FontFamily=new FontFamily("Segoe UI");
@@ -92,7 +92,12 @@ namespace Orbit {
             Status(err!=""?err:"Select Show RPM or Enable controls to read fan speeds and CPU temperature with administrator access.",err!="");
             Navigate(0);
             clock.Tick+=(s,e)=>Tick();clock.Interval=TimeSpan.FromSeconds(2);
-            Loaded+=(s,e)=>{if(!Demo){clock.Start(); Tick();}};
+            if(!Demo)ContentRendered+=(s,e)=>{
+                if(clock.IsEnabled || closing || wantClose)return;
+                clock.Start();
+                if(autoConnect && !connected && !starting)Connect();
+                else Tick();
+            };
             Closing+=(s,e)=>{
                 if(closing)return;
                 if(lit || busy || starting){e.Cancel=true;wantClose=true;clock.Stop();Status("Finishing the current request before closing…");return;}
@@ -111,10 +116,13 @@ namespace Orbit {
                 Queue(new[]{Bridge.Quit},"Controls disconnected. Session settings released.");
                 return;
             }
-            starting=true;connect.Content="Connecting…";Status("Approve the Windows prompt to enable the hardware helper.");
+            starting=true;connect.Content="Connecting…";refresh();
+            Status(Access.Here?"Connecting to the installed hardware helper…":"Approve the Windows prompt to enable the hardware helper.");
             try{
                 await Task.Run(()=>controller.Open());
                 connected=true;Status("Controller connected. Reading firmware…");
+            }catch(System.ComponentModel.Win32Exception ex) {
+                Status(ex.NativeErrorCode==1223?"Monitoring only. Select Enable controls to reconnect.":ex.Message,true);
             }catch(Exception ex){Status(ex.Message,true);}
             starting=false;connect.Content=connected?"Disconnect":"Enable controls";
             refresh();

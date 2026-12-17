@@ -1,6 +1,6 @@
 # Orbit for Alienware m16 R2
 
-Orbit is a portable Windows 11 x64 control center for the m16 R2 with the Core Ultra 7 155H, RTX 4060 Laptop GPU and advanced RGB keyboard. It runs without an installer, background service, startup task, AWCC installation, Dell account or SupportAssist agent. This is an independent, unsigned build. The hardware write paths are experimental.
+Orbit is a Windows 11 x64 control center for the m16 R2 with the Core Ultra 7 155H, RTX 4060 Laptop GPU and advanced RGB keyboard. Its optional one-time setup enables automatic hardware access. The dashboard and games run with normal user permissions. This is an independent, unsigned build. The hardware write paths are experimental.
 
 ## Getting started
 
@@ -11,15 +11,17 @@ From a source checkout, open PowerShell in the repository folder and run the fol
 .\bin\Orbit.exe
 ```
 
-If you already have a portable build, launch `bin\Orbit.exe` as a normal user. The [build and validation notes](#build-and-validation) cover the optional checks.
+You can also [download Orbit.exe for v0.1.3](https://github.com/yashmit29/Orbit/releases/download/v0.1.3/Orbit.exe). Open it normally from the account you use to play.
 
 ## First run
 
-1. Open the dashboard. Choose **Show RPM** under either fan or **Enable controls** at the top to see both fan speeds and CPU temperature. The hardware helper requests Windows administrator access for the current session. Connecting reads the firmware and leaves settings alone.
+1. At the hardware access prompt, choose **Yes** and approve Windows setup once with your own administrator account. Setup places a protected copy in Program Files and registers an on-demand task for your Windows account. Opening the same download again starts the installed dashboard and connects automatically. Only the helper runs elevated. It reads sensors until you request a change. Choose **No** for one-session elevation or **Cancel** for monitoring with limited sensors.
 2. Check **Performance → Monitor**. It keeps the last two minutes of temperatures and fan RPM in memory. On the test laptop, both firmware ratings were 6,000 RPM. The live fans exceeded those ratings briefly, so the RPM chart extends to 7,200.
 3. Use **Support → Memory** for private working set by process. The footer uses the same type of memory for Orbit. A hidden-window test is only an estimate of everyday use. The Windows desktop, drivers and shared libraries can affect the results.
 4. Check **Support → Health check** and save a report if useful. The report includes system and device details. Review it before sharing. Driver scan is a separate, user-initiated online Windows Update query. Review any installations yourself in Windows Settings. Dell's catalog can list extra packages.
 5. Exit Orbit to end both processes. Profile edits are saved under `%LOCALAPPDATA%\OrbitM16\profiles.json`. The save icon saves early. Switching between the four profiles changes the editor only.
+
+To open in monitoring mode directly, run `.\Orbit.exe --monitor`. To update, close the dashboard and open the new download, then approve setup for that build. To remove automatic access, close the dashboard and run `.\Orbit.exe --remove` from the downloaded copy. Approve removal of the task and installed executable. Your local profiles are kept.
 
 ## Controls and verification
 
