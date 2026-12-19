@@ -1,4 +1,4 @@
-param([switch]$Test)
+param([switch]$Test,[string]$SigningThumbprint,[string]$TimestampServer)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $net = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319'
@@ -41,6 +41,16 @@ try {
 } finally { $icon.Dispose() }
 & "$net\csc.exe" /nologo /win32icon:bin\Orbit.ico /target:winexe /platform:x64 /optimize+ /utf8output /codepage:65001 /out:bin\Orbit.exe /r:System.Xaml.dll /r:System.Web.Extensions.dll /r:System.Management.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll @refs src\*.cs
 if ($LASTEXITCODE) { throw "Compiler returned $LASTEXITCODE" }
+if ($SigningThumbprint) {
+    if (!$TimestampServer) { throw 'Specify a timestamp server when signing a release.' }
+    $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
+        Where-Object Thumbprint -eq $SigningThumbprint
+    if (!$cert -or !$cert.HasPrivateKey) { throw 'The code signing certificate and private key must be available.' }
+    $signature = Set-AuthenticodeSignature -FilePath .\bin\Orbit.exe -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $TimestampServer
+    if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
+        throw "Orbit signature or timestamp verification failed ($($signature.Status))."
+    }
+}
 if ($Test) {
     $p = Start-Process -FilePath "$PSScriptRoot\bin\Orbit.exe" -ArgumentList '--test' -WindowStyle Hidden -Wait -PassThru
     Get-Content .\bin\test.txt

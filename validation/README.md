@@ -1,5 +1,13 @@
 # Live hardware checks
 
+### Automatic game profiles
+
+The installed Orbit 0.1.4 candidate detected Overwatch when its executable was launched outside Orbit. After a baseline scene was applied through AlienFX, Orbit showed the active Overwatch session with Performance cooling and the saved RGB scene. The profile remained active after the game's startup process transition. Closing Overwatch normally made Orbit report that it released the game settings and restored the earlier Balanced cooling mode. The lighting reports returned successfully during application and restoration. Physical RGB appearance was not checked during this run.
+
+### After AWCC and SupportAssist removal
+
+On BIOS 1.25.0 after restarting Windows, the Orbit v0.1.3 dashboard reconnected through its scheduled helper. Live readings included CPU 70 °C, GPU 56 °C and fan speeds of 2,895 and 2,716 RPM. Orbit confirmed switching Quiet → Balanced → Quiet. The laptop owner verified that RGB still worked. The physical Performance Boost key left the reported mode at Balanced during a separate check. GPU offsets and custom fan curves were verified in the earlier checks with AWCC installed.
+
 ### v0.1.3 automatic access
 
 On December 17, 2026, one-time setup succeeded on the m16 R2 with BIOS 1.25.0. The installed executable matched the tested download candidate (SHA-256 `ab3822058ad44d18863ad3b0bf392a3f88b1c73e4fb98f593ec6daedc407da91`). Opening the downloaded copy started the installed dashboard on three consecutive launches without another approval. Each dashboard was closed normally. After each close, the task returned to Ready with exit code 0. No settings were applied during these checks.

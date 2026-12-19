@@ -87,7 +87,7 @@ namespace Orbit {
         static void OpenLink(string target){Process.Start(new ProcessStartInfo(target){UseShellExecute=true});}
         int firstGame;
         void Library(){
-            Head("Game library","Launch a local game with optional cooling and lighting. Clock offsets are always manual.");
+            Head("Game library","Saved profiles activate when a listed game opens, including from Steam.");
             ButtonAt(page,"+   Add game",1009,32,175,43,()=>{
                 var dialog=new OpenFileDialog{Title="Choose a game",Filter="Applications (*.exe)|*.exe"};
                 if(dialog.ShowDialog()!=true)return;
@@ -99,32 +99,34 @@ namespace Orbit {
                 Box(page,36,116,1148,441,Surface,10,Line);
                 Center(page,"Add your first game",180,268,860,26,White,true);
                 Center(page,"Choose an .exe, then select its thermal preset and lighting profile.",180,319,860,16,Dim);
-                Center(page,"Launch settings remain active until changed. Orbit never injects code into games.",180,363,860,14,Dim);
                 return;
             }
             Text(page,"APPLICATION",56,113,12,Dim,true);
-            Text(page,"COOLING",439,113,12,Dim,true);
-            Text(page,"LIGHTING",676,113,12,Dim,true);
+            Text(page,"COOLING",358,113,12,Dim,true);
+            Text(page,"LIGHTING",513,113,12,Dim,true);
+            Text(page,"CPU BOOST",668,113,12,Dim,true);
             for(int i=0;i<5 && firstGame+i<settings.Games.Count;i++){
                 var g=settings.Games[firstGame+i];int y=141+85*i;
                 Box(page,36,y,1148,75,Surface,8,Line);
-                var title=Text(page,g.Name,56,y+13,16,White,true,350);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
-                var path=Text(page,g.Path,56,y+39,12,Dim,false,350);path.TextWrapping=TextWrapping.NoWrap;path.TextTrimming=TextTrimming.CharacterEllipsis;path.ToolTip=g.Path;
-                ButtonAt(page,(g.Mode==-1?"Unchanged":Cooling.Title(g.Mode))+"   ›",439,y+17,211,41,()=>{g.Mode=g.Mode==-1?160:g.Mode==164?-1:g.Mode+1;Save();Navigate(3);});
-                ButtonAt(page,(g.Scene==-1?"Unchanged":"Profile 0"+(g.Scene+1))+"   ›",676,y+17,172,41,()=>{g.Scene=g.Scene==3?-1:g.Scene+1;Save();Navigate(3);});
-                ButtonAt(page,"Launch",875,y+17,153,41,()=>{
-                    Machine.Need(File.Exists(g.Path) && String.Equals(Path.GetExtension(g.Path),".exe",StringComparison.OrdinalIgnoreCase) && !new Uri(g.Path).IsUnc,"Game executable missing or invalid.");
-                    Machine.Need(g.Mode==-1 || connected,"Enable controls to use game cooling presets.");
-                    if(!Ask("Launch this executable?\n\n"+g.Path))return;
-                    Process.Start(new ProcessStartInfo(g.Path){WorkingDirectory=Path.GetDirectoryName(g.Path),UseShellExecute=false});
-                    if(g.Mode!=-1)Preset(g.Mode-160);
-                    if(g.Scene!=-1)SendLights(true,true,settings.Slots[g.Scene].Lights);
-                },true);
-                ButtonAt(page,"Remove",1041,y+17,119,41,()=>{settings.Games.Remove(g);if(firstGame>=settings.Games.Count)firstGame=Math.Max(0,firstGame-5);Save();Navigate(3);});
+                var title=Text(page,g.Name,56,y+13,16,White,true,285);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
+                var path=Text(page,g.Path,56,y+39,12,Dim,false,285);path.TextWrapping=TextWrapping.NoWrap;path.TextTrimming=TextTrimming.CharacterEllipsis;path.ToolTip=g.Path;
+                ButtonAt(page,g.Mode==-1?"Unchanged":Cooling.Title(g.Mode),358,y+17,144,41,()=>{g.Mode=g.Mode==164?0:g.Mode==0?-1:g.Mode==-1?160:g.Mode+1;Save();Navigate(3);});
+                ButtonAt(page,g.Scene==-1?"Unchanged":"Profile 0"+(g.Scene+1),513,y+17,144,41,()=>{g.Scene=g.Scene==3?-1:g.Scene+1;Save();Navigate(3);});
+                ButtonAt(page,g.CpuBoost==-1?"Unchanged":Boost.Labels[g.CpuBoost],668,y+17,165,41,()=>{g.CpuBoost=g.CpuBoost==4?-1:g.CpuBoost+1;Save();Navigate(3);});
+                ButtonAt(page,"Launch",846,y+17,150,41,()=>LaunchGame(g),true).IsEnabled=gameSession==null;
+                ButtonAt(page,"Remove",1008,y+17,152,41,()=>{settings.Games.Remove(g);if(firstGame>=settings.Games.Count)firstGame=Math.Max(0,firstGame-5);Save();Navigate(3);}).IsEnabled=gameSession==null;
             }
             ButtonAt(page,"Previous",36,580,125,37,()=>{firstGame-=5;Navigate(3);}).IsEnabled=firstGame>0;
             ButtonAt(page,"Next",175,580,125,37,()=>{firstGame+=5;Navigate(3);}).IsEnabled=firstGame+5<settings.Games.Count;
-            Text(page,"Click a setting to cycle through options.",810,588,14,Dim);
+            if(gameSession!=null){
+                var session=gameSession;
+                string cooling=session.AppliedMode==-1?"": "  /  "+Cooling.Title(session.AppliedMode);
+                string boost=session.AppliedBoost==-1?"":"  /  "+Boost.Labels[session.AppliedBoost];
+                string lighting=session.AppliedLighting==null?"":"  /  RGB scene applied";
+                var active=Text(page,session.Name+cooling+boost+lighting,317,590,14,Cyan,false,630);
+                active.TextWrapping=TextWrapping.NoWrap;active.TextTrimming=TextTrimming.CharacterEllipsis;
+                ButtonAt(page,session.RestoreFailed?"Retry restore":"Restore settings",967,580,193,37,()=>RestoreGame());
+            }else Text(page,"Custom cooling uses the active profile. Apply an AlienFX scene first to enable RGB restoration.",326,588,14,Dim,false,835);
         }
         string report="Choose a check to begin.\n\nHealth checks read battery capacity, drive status, devices, graphics drivers, network links and Defender status.\n\nDriver scans contact Windows Update. Orbit never installs updates in the background.\n\nMemory shows the current private working set of Orbit and detected Dell or Alienware processes. Shared pages are excluded.";
         bool scanning;
@@ -167,6 +169,7 @@ namespace Orbit {
             ButtonAt(page,"Health check",36,113,176,42,()=>Scan(Health.Run),true);
             ButtonAt(page,"Driver scan",225,113,161,42,()=>Scan(Health.Drivers));
             ButtonAt(page,"Memory",399,113,149,42,()=>Scan(MemoryReport));
+            ButtonAt(page,"Check for updates",801,566,359,38,CheckUpdate);
             ButtonAt(page,"Export report",585,113,172,42,()=>{
                 var dialog=new SaveFileDialog{Filter="Text file|*.txt",FileName="Orbit-report-"+DateTime.Now.ToString("yyyyMMdd")+".txt"};
                 if(dialog.ShowDialog()==true)File.WriteAllText(dialog.FileName,report);
@@ -182,8 +185,7 @@ namespace Orbit {
             for(int i=0;i<links.Length;i++){
                 int k=i;ButtonAt(page,names[i]+"    ↗",801,188+i*57,359,44,()=>OpenLink(links[k]));
             }
-            Text(page,"For offline hardware tests, restart and press F12 at the Dell logo, then choose Diagnostics.",801,487,14,Dim,false,350);
-            Text(page,"Dell recovery, predictive alerts and support cases require separate services.",801,550,13,Gold,false,350);
+            ShortcutOptions();
         }
     }
 }

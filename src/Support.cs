@@ -11,7 +11,7 @@ using System.Web.Script.Serialization;
 namespace Orbit {
     public sealed class Game {
         public string Path,Name;
-        public int Mode=-1, Scene=-1;
+        public int Mode=-1, Scene=-1, CpuBoost=-1;
     }
     public sealed class Profile {
         public Lighting Lights=new Lighting();
@@ -30,14 +30,16 @@ namespace Orbit {
         public List<Game> Games=new List<Game>();
         public Profile[] Slots={new Profile(),new Profile(),new Profile(),new Profile()};
         public int Slot;
+        public int ShortcutMode=-1;
         public static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbitM16");
         static readonly string FileName=Path.Combine(Folder,"profiles.json");
         public static Settings Read(){
             if(File.Exists(FileName)){
                 var s=new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(FileName));
                 if(s==null || s.Slot<0 || s.Slot>3 || s.Slots==null || s.Slots.Length!=4 || !s.Slots.All(p=>p!=null && p.Valid()) ||
-                    s.Games==null || !s.Games.All(g=>g!=null && g.Name!=null && g.Path!=null && g.Scene>=-1 && g.Scene<=3 &&
-                    (g.Mode==-1 || Cooling.Preset(g.Mode))))throw new InvalidDataException("Unable to validate saved profiles.");
+                    (s.ShortcutMode!=-1 && !Cooling.Preset(s.ShortcutMode)) ||
+                    s.Games==null || !s.Games.All(g=>g!=null && g.Name!=null && g.Path!=null && g.Scene>=-1 && g.Scene<=3 && g.CpuBoost>=-1 && g.CpuBoost<=4 &&
+                    (g.Mode==-1 || g.Mode==0 || Cooling.Preset(g.Mode))))throw new InvalidDataException("Unable to validate saved profiles.");
                 return s;
             }
             return new Settings();

@@ -36,7 +36,7 @@ To open in monitoring mode directly, run `.\Orbit.exe --monitor`. To update, clo
 | GPU | Change NVIDIA P0 graphics and memory offsets in MHz. Load current, zero sliders, and restore previous are separate actions. | Check both live offsets first. Close competing tuners such as MSI Afterburner. The full driver limits include unstable values. Do not assume an endpoint is safe. Avoid clock changes unless you accept the risk of crashes and data loss. |
 | CPU | Change plugged-in boost policy in the current Windows power plan. This can trade peak performance for heat reduction. | The setting persists. Restore session start before closing if you want to undo it. Battery settings are untouched. Voltage and multiplier controls are locked on this CPU. |
 | AlienFX | Paint 85 keys or key groups, use built-in effects, and set the ring and lid. Choose a color, then click a group or key in Per key mode. | Test the keyboard and chassis separately. “Sent” confirms a USB transfer only. Check the physical lights. Wave and Spectrum can ignore manual colors and brightness. No persistent power-button slots are changed. |
-| Library | Choose local game executables. Click a cooling or lighting entry to cycle its options. | Launch applies the selected settings. They remain until you change them. Launch never applies GPU offsets. |
+| Library | Choose a local game executable and cycle its cooling, lighting and plugged-in CPU boost settings. | Orbit detects a listed game launched from Steam or another local path while Orbit is open. The library shows the active game session and offers **Restore settings**. Custom cooling uses the active Orbit profile's fan settings. |
 | Support | Read battery capacity, storage, graphics drivers, network links, device errors, security status, lighting interfaces and controller processes. | This is a Windows status check. For an offline hardware test, use the Dell F12 boot diagnostics. |
 
 ### Failure handling
@@ -47,11 +47,21 @@ Session GPU changes are checked against the driver. A partial write triggers an 
 
 Disconnect, normal exit or a lost connection makes the helper attempt to release custom cooling and restore session GPU settings. It also times out after eight seconds waiting for the next request. Hardware hangs, sleep, abrupt power loss, conflicting software or terminating the helper can prevent cleanup. If control is uncertain, stop demanding workloads, return to a firmware preset and verify the readings before continuing. Lighting and Windows boost changes are separate.
 
-## Before removing Dell software
+### Game sessions and shortcuts
+
+Orbit checks running processes every two seconds for the exact executable paths saved in its library. It applies the game settings when a matching game starts, including launches from Steam. It restores CPU boost and firmware cooling when the game exits, when you choose **Restore settings**, or when you close Orbit normally. Custom cooling uses the active profile's fan curve or fixed boost at the time the game starts. For a launcher that hands off to a different executable, add the game executable itself. Abrupt termination can leave the Windows boost or firmware setting in place.
+
+Apply a baseline scene in AlienFX before a game if you want automatic game lighting. Orbit remembers the last scene it successfully sent to each lighting device while it is open and restores it when the game ends. If the current lighting is unknown, Orbit reports that it cannot apply a game scene safely. Game cooling starts from a firmware preset such as Quiet or Balanced so Orbit can restore it afterward.
+
+In **Support**, choose a cooling preset for **Ctrl+Alt+F1**. The shortcut works while Orbit is open and connected. It applies the selected preset. Dell's Fn+F1 Performance Boost override remains a separate feature.
+
+Choose **Check for updates** in Support to look up the latest stable GitHub release. Orbit opens the release page for the notes and download. Close Orbit and open the new copy to approve the update.
+
+## After removing Dell software
 
 The keyboard, ring and lid responded in the [live checks](validation/README.md). Version 0.1.1 enables brightness on the ring and lid separately before sending colors. The tests used static colors on the two live chassis zones. Other effects, the full per-key map, and persistence through sleep have not been individually verified.
 
-**Keep the installed tools until the hardware actions you rely on have been verified.** The m16 R2 live check verified manual and curve-based fan boost, a switch between Quiet and Balanced and back, and short NVIDIA P0 offset changes of +15 MHz core and +30 MHz memory. The controller restored Quiet and the driver returned to 0/0. This was a low-load control test, not a stability benchmark. Windows CPU boost changes were not exercised. AWCC was present, and behavior after removal or reboot remains unverified.
+On the m16 R2 with BIOS 1.25.0, Orbit reconnected automatically after AWCC, SupportAssist and their related services were removed and Windows was restarted. The dashboard showed both temperatures and fan speeds, and firmware readback confirmed Quiet → Balanced → Quiet. The laptop owner also confirmed that RGB worked. The earlier manual fan and GPU offset checks were performed with AWCC installed. See the [live checks](validation/README.md).
 
 - Test the controls you rely on with other tuners closed. Check lighting and fan readings after a reboot and sleep/resume. Check that restoring your settings works. Keep the [m16 R2 driver and AWCC downloads](https://www.dell.com/support/product-details/en-us/product/alienware-m16-R2-laptop/drivers) available.
 - AWCC handles additional features including overlay, proprietary peripheral configuration, some keyboard shortcuts, game integrations and firmware updates. Orbit does not provide full parity. It does not provide CPU undervolting, CPU multiplier adjustment, RAM overclocking or arbitrary fan RPM.
@@ -62,6 +72,8 @@ The keyboard, ring and lid responded in the [live checks](validation/README.md).
 ## Build and validation
 
 Run `.\build.ps1 -Test` in PowerShell on Windows with .NET Framework 4.8. The script uses the 64-bit Framework C# compiler and built-in WPF libraries. Close any running copy before rebuilding. No third-party packages are downloaded. The generated icon is embedded. The executable is self-contained apart from Windows, .NET Framework and the installed NVIDIA driver.
+
+To sign a release, provide `-SigningThumbprint` for a code signing certificate in the current user's Personal certificate store and `-TimestampServer` for its Authenticode timestamp server. The build verifies the signature and timestamp before running the tests. Record the SHA-256 after signing so it matches the downloadable executable.
 
 The test suite checks interpolation, independent channels, sensor failures, rejected writes, GPU rollback, serialization, and RGB report construction. It renders nine views to `bin\page-*.png`. Additional read-only options are `--probe` for device capabilities, `--health` for local diagnostics, `--cached-drivers` for the local Windows Update cache, and `--smoke` for a hidden window and an unelevated helper connection. These checks write text outputs beside the executable. The normal desktop app does not require an administrator session. The hardware worker runs only on request.
 

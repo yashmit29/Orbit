@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 using System.Reflection;
 [assembly:AssemblyTitle("Orbit")]
 [assembly:AssemblyDescription("Orbit • m16 R2 control center")]
-[assembly:AssemblyVersion("0.1.3.0")]
+[assembly:AssemblyVersion("0.1.4.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 namespace Orbit {
     internal static class Program {

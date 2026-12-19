@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Threading;
+using System.Diagnostics;
 namespace Orbit{
     internal sealed class MockBoard:IThermal {
         public int Mode=163, A=0, B=0;
@@ -59,6 +60,15 @@ namespace Orbit{
             Check(Rejects(()=>tune.Apply(35,45)),"Hot GPU rejects positive offsets");
             var p=new Profile();
             Check(Settings.Copy(p).Valid(),"Profile round trip");
+            var legacy=new System.Web.Script.Serialization.JavaScriptSerializer()
+                .Deserialize<Settings>("{\"Games\":[{\"Name\":\"Game\",\"Mode\":-1,\"Scene\":-1}]}");
+            Check(legacy.ShortcutMode==-1 && legacy.Games.Single().CpuBoost==-1,
+                "Existing profiles keep the shortcut and game boost disabled");
+            legacy.ShortcutMode=161;
+            legacy.Games[0].CpuBoost=4;
+            var configured=Settings.Copy(legacy);
+            Check(configured.ShortcutMode==161 && configured.Games.Single().CpuBoost==4,
+                "Shortcut and per-game CPU boost survive serialization");
             Check(Cooling.Demand(p.Cpu,0,20)==10 && Cooling.Demand(p.Cpu,0,70)==55 && Cooling.Demand(p.Cpu,0,120)==100,"Interpolation and boundaries");
             var board=new MockBoard();var control=new Cooling(board);
             var curve=p.Cpu.Concat(p.Gpu).ToArray();
@@ -95,7 +105,13 @@ namespace Orbit{
             Check(fx.Board().Single(d=>d[1]==128).Skip(10).Take(3).SequenceEqual(cyan) &&
                   fx.Body().Where(d=>d[2]==36).All(d=>d.Skip(8).Take(3).SequenceEqual(cyan)),
                   "AWCC Static Default Blue RGB on keyboard, ring and lid");
-            var shell=new Shell(true);shell.Snapshots();
+            var shell=new Shell(true);
+            using(var current=Process.GetCurrentProcess())
+            using(var found=shell.FindGameProcess(current.MainModule.FileName))
+                Check(found!=null && found.Id==current.Id,"External game detection matches the executable path");
+            using(var missing=shell.FindGameProcess(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"missing.exe")))
+                Check(missing==null,"External game detection excludes other paths");
+            shell.Snapshots();
             lines.Add("OK   All pages rendered with no hardware writes");
             File.WriteAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test.txt"),lines);
         }

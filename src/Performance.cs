@@ -145,6 +145,7 @@ namespace Orbit {
                 for(int i=0;i<choices.Length;i++){
                     int k=choices[i];
                     ButtonAt(page,Boost.Labels[k],64+215*(i%3),342+61*(i/3),205,45,()=>{
+                        if(gameChanging)return;
                         if(!Ask("Change the active Windows power plan's AC boost setting to "+Boost.Labels[k]+"? This setting persists after exit."))return;
                         Machine.Need(plan==Boost.Active(),"Power plan changed. Reopen this page.");
                         if(!previous.ContainsKey(plan))previous[plan]=mode;
@@ -153,6 +154,7 @@ namespace Orbit {
                 }
                 Text(page,"This changes the active Windows plan. Battery settings stay unchanged.",64,484,14,Dim);
                 ButtonAt(page,"Restore session start",36,576,228,43,()=>{
+                    if(gameChanging)return;
                     Boost.Set(plan,previous[plan]);previous.Remove(plan);Navigate(1);Status("Original boost policy restored.");
                 }).IsEnabled=previous.ContainsKey(plan);
             }catch(Exception e){Text(page,e.Message,64,290,16,Gold,false,630);}

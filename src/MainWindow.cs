@@ -91,7 +91,8 @@ namespace Orbit {
             ram=Text(root,"",969,734,13,Dim,false,214);ram.TextAlignment=TextAlignment.Right;
             Status(err!=""?err:"Select Show RPM or Enable controls to read fan speeds and CPU temperature with administrator access.",err!="");
             Navigate(0);
-            clock.Tick+=(s,e)=>Tick();clock.Interval=TimeSpan.FromSeconds(2);
+            clock.Tick+=(s,e)=>{CheckGame();Tick();};clock.Interval=TimeSpan.FromSeconds(2);
+            if(!Demo)SourceInitialized+=(s,e)=>InitShortcut();
             if(!Demo)ContentRendered+=(s,e)=>{
                 if(clock.IsEnabled || closing || wantClose)return;
                 clock.Start();
@@ -101,7 +102,14 @@ namespace Orbit {
             Closing+=(s,e)=>{
                 if(closing)return;
                 if(lit || busy || starting){e.Cancel=true;wantClose=true;clock.Stop();Status("Finishing the current request before closing…");return;}
+                if(gameSession!=null){
+                    if(!gameSession.RestoreFailed){
+                        e.Cancel=true;wantClose=true;clock.Stop();pending=null;RestoreGame();return;
+                    }
+                    if(!Ask("Some game settings could not be restored. Close Orbit anyway?")){e.Cancel=true;return;}
+                }
                 closing=true;clock.Stop();
+                if(gameSession!=null && gameSession.Process!=null)gameSession.Process.Dispose();
                 Save();
                 if(connected && controller.Connected){
                     try{var result=controller.Send(new[]{Bridge.Quit});if(result.Error!="")MessageBox.Show(result.Error,"Orbit • restore");}catch{}
@@ -130,6 +138,7 @@ namespace Orbit {
             Tick();
         }
         void Queue(int[] data,string success){
+            if(gameChanging){Status("Wait for the game settings operation to finish.");return;}
             if(!connected){Status("Select Enable controls first, then apply your settings.",true);return;}
             if(pending!=null){Status("Another command is pending.");return;}
             pending=data;notice=success;Status("Waiting for hardware readback…");Tick();
@@ -168,12 +177,13 @@ namespace Orbit {
             if(pending!=null)Tick();
         }
         async void SendLights(bool board,bool body,Lighting source){
-            if(lit || Demo)return;
+            if(lit || Demo || gameChanging)return;
             lit=true;Status("Sending lighting to the laptop…");
             try{
                 var copy=Settings.Copy(source);
                 var message=await Task.Run(()=>copy.Send(board,body));
-                Status(message,message.Contains("unavailable") || message.Contains("failed"));
+                NoteLighting(copy,message);
+                Status(message,(board && !message.Contains("Keyboard sent")) || (body && !message.Contains("Chassis sent")));
             }catch(Exception e){Status(e.Message,true);}finally{lit=false;FinishRequest();}
         }
         void Navigate(int index){
