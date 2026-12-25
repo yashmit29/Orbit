@@ -91,7 +91,7 @@ namespace Orbit {
             ram=Text(root,"",969,734,13,Dim,false,214);ram.TextAlignment=TextAlignment.Right;
             Status(err!=""?err:"Select Show RPM or Enable controls to read fan speeds and CPU temperature with administrator access.",err!="");
             Navigate(0);
-            clock.Tick+=(s,e)=>{CheckGame();Tick();};clock.Interval=TimeSpan.FromSeconds(2);
+            clock.Tick+=(s,e)=>{CheckGame();SampleGameFps();Tick();};clock.Interval=TimeSpan.FromSeconds(2);
             if(!Demo)SourceInitialized+=(s,e)=>InitShortcut();
             if(!Demo)ContentRendered+=(s,e)=>{
                 if(clock.IsEnabled || closing || wantClose)return;
@@ -109,6 +109,7 @@ namespace Orbit {
                     if(!Ask("Some game settings could not be restored. Close Orbit anyway?")){e.Cancel=true;return;}
                 }
                 closing=true;clock.Stop();
+                StopFpsCapture();
                 if(gameSession!=null && gameSession.Process!=null)gameSession.Process.Dispose();
                 Save();
                 if(connected && controller.Connected){

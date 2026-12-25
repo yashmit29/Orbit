@@ -1,5 +1,9 @@
 # Live hardware checks
 
+### v0.1.5 TCC offset and game FPS
+
+On the m16 R2 with BIOS 1.25.0, the TCC control applied 13 °C and restored the original 12 °C. An independent firmware read confirmed 12 °C after restoration. The FPS chart detected an external Overwatch launch and displayed live readings with the PresentMon 2.6.1 console collector. After the game closed, the live reading cleared and Orbit's collector exited.
+
 ### Automatic game profiles
 
 The installed Orbit 0.1.4 candidate detected Overwatch when its executable was launched outside Orbit. After a baseline scene was applied through AlienFX, Orbit showed the active Overwatch session with Performance cooling and the saved RGB scene. The profile remained active after the game's startup process transition. Closing Overwatch normally made Orbit report that it released the game settings and restored the earlier Balanced cooling mode. The lighting reports returned successfully during application and restoration. Physical RGB appearance was not checked during this run.

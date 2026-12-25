@@ -60,6 +60,13 @@ namespace Orbit{
             Check(Rejects(()=>tune.Apply(35,45)),"Hot GPU rejects positive offsets");
             var p=new Profile();
             Check(Settings.Copy(p).Valid(),"Profile round trip");
+            var frameTimes=new FrameTimes();
+            frameTimes.Add("Application,SwapChainAddress,msBetweenPresents");
+            frameTimes.Add("game.exe,0x1,4");
+            frameTimes.Add("game.exe,0x2,33");
+            frameTimes.Add("game.exe,0x1,6");
+            frameTimes.Add("game.exe,0x1,NaN");
+            Check(frameTimes.Take()==200 && frameTimes.Take()==-1,"FPS uses the busiest swap chain and leaves gaps without frames");
             var legacy=new System.Web.Script.Serialization.JavaScriptSerializer()
                 .Deserialize<Settings>("{\"Games\":[{\"Name\":\"Game\",\"Mode\":-1,\"Scene\":-1}]}");
             Check(legacy.ShortcutMode==-1 && legacy.Games.Single().CpuBoost==-1,

@@ -31,6 +31,7 @@ namespace Orbit {
         public Profile[] Slots={new Profile(),new Profile(),new Profile(),new Profile()};
         public int Slot;
         public int ShortcutMode=-1;
+        public string PresentMonPath;
         public static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbitM16");
         static readonly string FileName=Path.Combine(Folder,"profiles.json");
         public static Settings Read(){

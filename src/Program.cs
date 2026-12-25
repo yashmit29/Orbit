@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 using System.Reflection;
 [assembly:AssemblyTitle("Orbit")]
 [assembly:AssemblyDescription("Orbit • m16 R2 control center")]
-[assembly:AssemblyVersion("0.1.4.0")]
+[assembly:AssemblyVersion("0.1.5.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 namespace Orbit {
     internal static class Program {
@@ -31,6 +31,10 @@ namespace Orbit {
                                 try{new Cooling(f).Read(r);}
                                 finally{s+="\nWMI mode "+r.Mode+" • CPU/GPU temperatures "+r.Cpu+"/"+r.Gpu+" • Fan RPM "+r.Left+"/"+r.Right;}
                                 s+="\nMax fan RPM "+f.Info(9,50)+"/"+f.Info(9,51);
+                                try{
+                                    f.ReadTcc(r);
+                                    s+="\nTCC offset "+r.TccOffset+" °C / maximum "+r.TccMax+" °C / base "+r.TccBase+" °C";
+                                }catch(Exception e){s+="\nTCC unavailable • "+e.Message;}
                             }
                         }
                         catch(Exception e){s+=" • WMI "+e.Message;}

@@ -11,7 +11,7 @@ From a source checkout, open PowerShell in the repository folder and run the fol
 .\bin\Orbit.exe
 ```
 
-You can also [download Orbit.exe for v0.1.3](https://github.com/yashmit29/Orbit/releases/download/v0.1.3/Orbit.exe). Open it normally from the account you use to play.
+You can also [download Orbit.exe from the latest release](https://github.com/yashmit29/Orbit/releases/latest/download/Orbit.exe). Open it normally from the account you use to play.
 
 ## First run
 
@@ -46,6 +46,16 @@ Orbit requests maximum boost on both fans in custom mode at a CPU reading of 95�
 Session GPU changes are checked against the driver. A partial write triggers an attempt to roll back both offsets. If a temperature is missing or reaches 86°C, the helper attempts to restore the previous offsets. It retains the values observed before the first change, which could already include another tool's overclock.
 
 Disconnect, normal exit or a lost connection makes the helper attempt to release custom cooling and restore session GPU settings. It also times out after eight seconds waiting for the next request. Hardware hangs, sleep, abrupt power loss, conflicting software or terminating the helper can prevent cleanup. If control is uncertain, stop demanding workloads, return to a firmware preset and verify the readings before continuing. Lighting and Windows boost changes are separate.
+
+### Live game FPS
+
+Open **Performance → Monitor → Game FPS**. Use **Get PresentMon** to find the official PresentMon 2.x console executable and **Select PresentMon** to choose it. Add the actual game executable to Orbit’s Library. Orbit detects its running process even if you start it from Steam or another launcher. The chart shows two minutes of presented FPS while Orbit is open, and **Thermals** switches back to temperature and fan history.
+
+Orbit reads PresentMon output in memory, using the swap chain with the most captured frames in each sample. The chart leaves gaps when frames are unavailable. PresentMon runs with Orbit’s user permissions. Windows may require the account to have permission to collect performance logs.
+
+### CPU thermal limit
+
+Open **Performance → CPU power** and connect the hardware helper to view the firmware's current TCC offset, activation temperature, and available range. A larger offset lowers the temperature at which the CPU starts to throttle. Choose an offset and select **Apply TCC offset** to confirm the change. Orbit checks the value reported by the firmware after writing. The setting may persist after Orbit exits. Dell also exposes **TCC Activation Offset** in the m16 R2 BIOS setup.
 
 ### Game sessions and shortcuts
 

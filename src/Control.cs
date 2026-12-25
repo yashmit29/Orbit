@@ -10,9 +10,11 @@ using System.Web.Script.Serialization;
 using Microsoft.Win32.SafeHandles;
 using System.Security.Principal;
 using System.Security.AccessControl;
+using System.Management;
 
 namespace Orbit {
     public class Reading {
+        public int TccBase=-1,TccMax=-1,TccOffset=-1;
         public int Mode=-1, Cpu=-1, Gpu=-1, Left=-1, Right=-1, A=-1, B=-1;
         public bool Manual, Tuned;
         public long HelperBytes;
@@ -134,7 +136,7 @@ namespace Orbit {
 
     // The elevated process can only receive fixed-size numeric requests from this copy of Orbit.
     internal sealed class Bridge:IDisposable {
-        public const int Poll=0, Mode=1, Manual=2, Gpu=3, Undo=4, Release=5, Quit=6;
+        public const int Poll=0, Mode=1, Manual=2, Gpu=3, Undo=4, Release=5, Quit=6, Tcc=7;
         [DllImport("kernel32.dll")] static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe,out int id);
         [DllImport("kernel32.dll")] static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe,out int id);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access,bool inherit,int id);
@@ -208,12 +210,14 @@ namespace Orbit {
                 try{fw=new Firmware();fans=new Cooling(fw);}catch(Exception e){reason=e.Message;}
                 using(var nv=new Nvidia()){
                     var gpu=new GpuSession(nv);
+                    var tcc=new Reading();
+                    if(fw!=null)try{fw.ReadTcc(tcc);}catch(ManagementException){}catch(InvalidOperationException){}catch(COMException){}
                     try {
                         while(!parent.HasExited) {
                             var next=Task.Run(()=>Receive(input));
                             if(!next.Wait(8000))break;
                             int[] cmd=next.Result;
-                            if(parent.HasExited || cmd[0]<Poll || cmd[0]>Quit)break;
+                            if(parent.HasExited || cmd[0]<Poll || cmd[0]>Tcc)break;
                             var r=new Reading{Issue=reason};
                             if(fans==null && (cmd[0]==Mode || cmd[0]==Manual))r.Error="No fan access • "+reason;
                             if(fans!=null)try{
@@ -233,6 +237,13 @@ namespace Orbit {
                                 if(cmd[0]==Undo || cmd[0]==Quit)gpu.Restore();
                                 gpu.Check(r);
                             }catch(Exception e){r.Error+=" "+e.Message;}
+                            if(cmd[0]==Tcc)try{
+                                Machine.Need(fw!=null && tcc.TccOffset>=0,"TCC offset control is unavailable.");
+                                fw.SetTcc(cmd[1],cmd[2],tcc);
+                            }catch(Exception e){r.Error+=" "+e.Message;}
+                            r.TccBase=tcc.TccBase;
+                            r.TccMax=tcc.TccMax;
+                            r.TccOffset=tcc.TccOffset;
                             r.HelperBytes=Machine.PrivateBytes();
                             output.Write(new JavaScriptSerializer().Serialize(r)); output.Flush();
                             if(cmd[0]==Quit)break;

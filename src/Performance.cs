@@ -136,8 +136,32 @@ namespace Orbit {
             Text(page,"Windows processor boost   /   Plugged in",64,237,16,Dim);
             Text(page,"Voltage and multiplier",791,194,20,White,true);
             Text(page,"Locked",791,237,26,Gold,true);
-            Text(page,"This processor does not expose supported CPU undervolting or multiplier overclocking. The boost policy controls how Windows requests higher frequencies.",791,302,15,Dim,false,355);
-            Text(page,"Disabling boost may lower temperatures and peak performance.",791,443,15,White,false,350);
+            Text(page,"CPU undervolting and multiplier tuning are unavailable on this processor.",791,282,14,Dim,false,355);
+            Text(page,"CPU TCC offset",791,350,19,White,true);
+            Text(page,"A larger offset makes the CPU throttle at a lower temperature.",791,380,14,Dim,false,355);
+            var tccStatus=Text(page,"",791,431,14,Cyan,false,355);
+            var offsets=Put(page,new ComboBox(),791,475,130,37);
+            int displayedOffset=-1;
+            var apply=ButtonAt(page,"Apply TCC offset",936,475,221,37,()=>{
+                if(!(offsets.SelectedItem is int) || !connected)return;
+                int offset=(int)offsets.SelectedItem;
+                int currentOffset=read.TccOffset;
+                if(offset==currentOffset)return;
+                if(Ask("Apply a TCC offset of "+offset+" °C (activation at "+(read.TccBase-offset)+
+                    " °C)? This firmware setting may persist after you close Orbit."))
+                    Queue(new[]{Bridge.Tcc,offset,currentOffset},"Firmware confirmed the TCC offset.");
+            },true);
+            refresh=()=>{
+                bool available=connected && read.TccOffset>=0;
+                tccStatus.Text=available?"Current  "+read.TccOffset+" °C   /   Activation  "+(read.TccBase-read.TccOffset)+" °C":
+                    connected?"Unavailable in firmware   /   See BIOS setup":"Connect the hardware helper to read TCC.";
+                if(available){
+                    if(offsets.Items.Count!=read.TccMax+1)offsets.ItemsSource=Enumerable.Range(0,read.TccMax+1).ToArray();
+                    if(displayedOffset!=read.TccOffset)offsets.SelectedItem=read.TccOffset;
+                    displayedOffset=read.TccOffset;
+                }else displayedOffset=-1;
+                offsets.IsEnabled=apply.IsEnabled=available;
+            };
             try{
                 var plan=Boost.Active();int mode=Boost.Read(plan);
                 Text(page,"Current setting    •    "+Boost.Labels[mode],64,276,17,Cyan,true);

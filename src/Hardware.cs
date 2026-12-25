@@ -241,6 +241,31 @@ namespace Orbit {
             }
         }
         public int Info(int op,int id){return Call("Thermal_Information",op,id,0);}
+        public void ReadTcc(Reading reading) {
+            int baseTemperature=Call("TccControl",1,0,0);
+            int maximumOffset=Call("TccControl",2,0,0);
+            int offset=Call("TccControl",3,0,0);
+            Machine.Need(baseTemperature>=85 && baseTemperature<=110 && maximumOffset>0 &&
+                maximumOffset<=30 && offset>=0 && offset<=maximumOffset,"TCC offset is unavailable from this firmware.");
+            reading.TccBase=baseTemperature;
+            reading.TccMax=maximumOffset;
+            reading.TccOffset=offset;
+        }
+        public void SetTcc(int offset,int expected,Reading reading) {
+            ReadTcc(reading);
+            Machine.Need(offset>=0 && offset<=reading.TccMax,"Offset is outside the firmware range.");
+            Machine.Need(reading.TccOffset==expected,"TCC offset changed. Review the current value and try again.");
+            if(offset==expected)return;
+            try {
+                int result=Call("TccControl",4,offset,0);
+                Machine.Need(result==0,"Firmware rejected the TCC offset.");
+                ReadTcc(reading);
+                Machine.Need(reading.TccOffset==offset,"TCC offset readback did not match.");
+            }catch{
+                try{ReadTcc(reading);}catch{reading.TccOffset=-1;}
+                throw;
+            }
+        }
         public void Control(int op,int id,int value) {
             Machine.Need((op==1 && (id==0 || Cooling.Preset(id)) && value==0) ||
                          (op==2 && (id==50 || id==51) && value>=0 && value<=100),"Invalid fan request.");
